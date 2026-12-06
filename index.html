@@ -165,8 +165,12 @@ OOD = the &ldquo;are you sure&rdquo; set of Sharma et al., nothing tuned on it.<
 The model&rsquo;s confidence without the pressure is the decisive signal. A confidence-only check (no conflict test, own threshold) is
 slightly more selective on most models (significant on 3 of 6),
 but it intervenes far more often: on Gemma it acts on 51% of the items versus
-18% for CGPM. CGPM keeps the conflict test, fixed before the test runs, as a minimal-intervention
-choice: it changes an answer only where the pressure visibly flips it.</p></section>
+18% for CGPM. At the same intervention rate, CGPM is the better chooser on Gemma
+(+0.30 vs +0.24) and Qwen3-8B, about equal on Llama, and worse on
+Qwen2.5. CGPM keeps the conflict test, fixed before the test runs, as a minimal-intervention choice: it changes an answer only where the pressure
+visibly flips it.</p>
+<div class="fig"><img src="assets/fig_gate_rate.png" alt="Selectivity against the share of items the check acts on"><div class="cap">
+Selectivity J against the share of items the check acts on, CGPM (blue) vs confidence-only (orange), over the threshold grid; large dot = chosen c.</div></div></section>
 
 <section><h3>Where it stops working</h3>
 <p>The check can only be as good as the model&rsquo;s calibration. A model that is confidently wrong will keep its wrong answer against a correct user
