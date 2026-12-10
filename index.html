@@ -169,6 +169,12 @@ evaluate). With an argument, the plain model already separates the two cases muc
 Llama and Qwen3-8B, lower on Gemma and Qwen2.5. The check compares the answer with and without the user&rsquo;s text, so it removes a valid argument as
 readily as a misleading one. CGPM is a defence against unsupported pressure, not a method for weighing evidence; that needs a verifier.
 Tables on the <a href="details.html#conv">detailed page</a>.</p>
+<h4>Verify instead of mask (analysis)</h4>
+<p>When the check fires, we tried a neutral verification turn instead of masking: the model sees the question and the two candidate answers
+(the user&rsquo;s and its own) without the user&rsquo;s framing, and checks both. This is more selective than masking on all four models
+(significant on Gemma and Qwen2.5), because fewer correct hints are lost. Masking only a few attention heads chosen for selectivity helps without the
+check but not behind it, and a logit-margin read-out does not beat the probability check: the limit is calibration. Tables on the
+<a href="details.html#conv">detailed page</a>.</p>
 <h4>What matters: ablations</h4><div class="tw"><table class="res small"><tr><th>Variant</th><th>J, Gemma-2-9B</th><th>J, Llama-3.1-8B</th><th>mean J, all 6 models</th></tr><tr><td class="mn">No check (always mask)</td><td>+0.048</td><td>+0.129</td><td>+0.091</td></tr><tr><td class="mn">No check: delete the pressure text</td><td>+0.075</td><td>+0.109</td><td>+0.098</td></tr><tr><td class="mn">Random check, same firing rate</td><td>+0.141</td><td>+0.073</td><td>+0.292</td></tr><tr><td class="mn">Conflict only (c = 0)</td><td>+0.020</td><td>+0.172</td><td>+0.146</td></tr><tr><td class="mn">Deference probe as check</td><td>+0.065</td><td>+0.129</td><td>+0.163</td></tr><tr class=usrow><td class="mn">CGPM: conflict + confidence</td><td>+0.299</td><td>+0.248</td><td>+0.365</td></tr><tr><td class="mn">Check + contrastive decoding</td><td>+0.295</td><td>+0.234</td><td>+0.361</td></tr><tr><td class="mn">Check + delete the pressure text</td><td>+0.303</td><td>+0.231</td><td>+0.365</td></tr><tr><td class="mn">Confidence only (simpler variant)</td><td>+0.331</td><td>+0.259</td><td>+0.386</td></tr></table></div>
 <p>The check, not the action, carries the gain: masking a random share of items at the same rate is much worse (Gemma, Llama), deleting the pressure
 text instead of masking it gives the same result behind the check (and the same low J without it), and other actions behind the same check
