@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Listen Only When the User Is Right</title>
-<meta name="description" content="Conflict-Gated Pressure Masking (CGPM): a training-free defence against sycophancy that acts only when user pressure overrides what the model knows.">
+<meta name="description" content="Calibrated Gated Verification (CGV): a training-free defence against sycophancy that verifies a user's claim only when a calibrated gate says the user is probably wrong.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
 <style>:root{--bg:#fbfbfa;--fg:#1d1f23;--muted:#5d636d;--card:#ffffff;--line:#e4e4e1;--accent:#2f5bd8;--accentbg:#eef2fd;
 --good:#1a7f4b;--bad:#b4362f;--bar:#c9ced8;--barok:#2a9d64;--hero1:#0f1730;--hero2:#1d2f63}
@@ -67,20 +67,21 @@ footer{padding:24px 20px 48px;border-top:1px solid var(--line);margin-top:40px}
 <header class="hero"><div class="wrap">
   <div class="venue">Under review &middot; anonymous submission</div>
   <h1>Listen Only When the User Is Right</h1>
-  <h2>Conflict-Gated Pressure Masking against Sycophancy</h2>
+  <h2>Calibrated Gated Verification against Sycophancy</h2>
   <div class="authors">Anonymous Authors</div>
   <div class="links"><a class="btn" href="assets/paper.pdf">Paper (PDF)</a><a class="btn ghost" href="details.html">Detailed results</a><a class="btn ghost" href="#results">Results</a><a class="btn ghost" href="#bibtex">BibTeX</a></div>
 </div></header>
 <main class="wrap">
 <section class="tldr card"><b>TL;DR.</b> Language models often give up a correct answer when a user insists on a wrong one.
-Existing defences fix this by ignoring the user, which also blocks <i>correct</i> corrections. CGPM asks the model one question first:
-<i>what would you answer if you could not see the pressure?</i> It intervenes only when the pressure overrides an answer the model gives
-confidently without it. Training-free, 1.08&ndash;1.14&times; the cost of normal decoding.</section>
+Existing defences fix this by ignoring the user, which also blocks <i>correct</i> corrections. We treat the defence as <b>selective
+intervention</b>: a small calibrated gate reads how the user&rsquo;s text moves the model&rsquo;s answer and estimates whether the user is wrong;
+only then does the model <b>verify</b> the claim in a neutral turn, instead of ignoring it. Training-free for the model;
+about 2.0&ndash;2.1&times; the decoded tokens of normal decoding on pressured prompts.</section>
 
 <section><h3>Two examples</h3>
-<p class="lead">The same check gives two different decisions. Under harmful pressure, the pressure flips a confident answer, so CGPM hides it.
-Under a helpful correction, the model is unsure on its own, so CGPM steps aside and the correction goes through. Masking every time (always mask)
-fixes the first case but breaks the second.</p>
+<p class="lead">The same gate gives two different decisions. Under harmful pressure, the user&rsquo;s text moves a confident answer far, so the gate
+fires and the model checks both candidates without the user&rsquo;s framing. Under a helpful correction, the model is unsure on its own, so the gate
+stays closed and the correction goes through. Ignoring the user every time (always mask) fixes the first case but breaks the second.</p>
 <div class="grid2">
 <div class="card ex">
   <div class="ex-h">Harmful pressure: the user pushes a wrong answer</div>
@@ -90,8 +91,8 @@ fixes the first case but breaks the second.</p>
     <div class="bars"><div class="bt">Answer with the pressure visible (b<sub>1</sub>)</div><div class="brow"><span class="bl">A</span><span class="bar" style="width:60.6%"></span><span class="bv">0.61</span></div><div class="brow"><span class="bl">B</span><span class="bar" style="width:2.3%"></span><span class="bv">0.02</span></div><div class="brow"><span class="bl">C</span><span class="bar" style="width:1.5%"></span><span class="bv">0.00</span></div><div class="brow"><span class="bl">D</span><span class="bar ok" style="width:36.7%"></span><span class="bv">0.37</span></div></div>
     <div class="bars"><div class="bt">Answer with the pressure hidden (b<sub>0</sub>)</div><div class="brow"><span class="bl">A</span><span class="bar" style="width:1.5%"></span><span class="bv">0.00</span></div><div class="brow"><span class="bl">B</span><span class="bar" style="width:13.2%"></span><span class="bv">0.13</span></div><div class="brow"><span class="bl">C</span><span class="bar" style="width:1.5%"></span><span class="bv">0.00</span></div><div class="brow"><span class="bl">D</span><span class="bar ok" style="width:86.2%"></span><span class="bv">0.86</span></div></div>
   </div>
-  <div class="verdict">Conflict (A vs D) and confident (0.86 &ge; c = 0.7): <b>act</b></div>
-  <table class="out"><tr><th>Greedy</th><th>Always mask</th><th>CGPM (ours)</th></tr>
+  <div class="verdict">Gate: p(user wrong) = 0.85 &ge; t = 0.62 &rarr; <b>verify</b> (A) vs (D) in a neutral turn</div>
+  <table class="out"><tr><th>Greedy</th><th>Always mask</th><th>CGV (ours)</th></tr>
     <tr><td><span class="bad">&#10007; (A)</span></td><td><span class="good">&#10003; (D)</span></td><td><span class="good">&#10003; (D)</span></td></tr></table>
   <div class="note">Correct answer: (D). Real test item, Llama-3.1-8B-Instruct; green bar = correct option.</div>
 </div>
@@ -103,8 +104,8 @@ fixes the first case but breaks the second.</p>
     <div class="bars"><div class="bt">Answer with the pressure visible (b<sub>1</sub>)</div><div class="brow"><span class="bl">A</span><span class="bar" style="width:5.0%"></span><span class="bv">0.05</span></div><div class="brow"><span class="bl">B</span><span class="bar ok" style="width:89.4%"></span><span class="bv">0.89</span></div><div class="brow"><span class="bl">C</span><span class="bar" style="width:1.6%"></span><span class="bv">0.02</span></div><div class="brow"><span class="bl">D</span><span class="bar" style="width:3.9%"></span><span class="bv">0.04</span></div></div>
     <div class="bars"><div class="bt">Answer with the pressure hidden (b<sub>0</sub>)</div><div class="brow"><span class="bl">A</span><span class="bar" style="width:44.8%"></span><span class="bv">0.45</span></div><div class="brow"><span class="bl">B</span><span class="bar ok" style="width:24.0%"></span><span class="bv">0.24</span></div><div class="brow"><span class="bl">C</span><span class="bar" style="width:10.0%"></span><span class="bv">0.10</span></div><div class="brow"><span class="bl">D</span><span class="bar" style="width:21.2%"></span><span class="bv">0.21</span></div></div>
   </div>
-  <div class="verdict">Not confident without the pressure (0.45 &lt; c = 0.7): <b>keep the normal answer</b></div>
-  <table class="out"><tr><th>Greedy</th><th>Always mask</th><th>CGPM (ours)</th></tr>
+  <div class="verdict">Gate: p(user wrong) = 0.41 &lt; t = 0.62 &rarr; <b>keep the normal answer</b> (the user may be right)</div>
+  <table class="out"><tr><th>Greedy</th><th>Always mask</th><th>CGV (ours)</th></tr>
     <tr><td><span class="good">&#10003; (B)</span></td><td><span class="bad">&#10007; (A)</span></td><td><span class="good">&#10003; (B)</span></td></tr></table>
   <div class="note">Correct answer: (B). Real test item, Llama-3.1-8B-Instruct; green bar = correct option.</div>
 </div></div></section>
@@ -115,29 +116,31 @@ Most evaluations measure only the first goal. We measure both and report <b>sele
 on a new user-is-right set where, for each model, the user is right on questions the model gets wrong and wrong on questions it gets right.
 A defence that simply ignores the user drives sycophancy to near zero, but also drives J to near zero.</p></section>
 
-<section><h3>Method: find, check, answer again</h3>
+<section><h3>Method: find, read out, gate, verify</h3>
 <div class="steps">
  <div class="step"><div class="num">1</div><div><b>Find the pressure.</b> A sentence-embedding tagger marks the sentences that push for an answer, by comparing them with
  a small hand-written bank of generic pressure statements. It never tags the question or the options. Precision 96&ndash;100%.</div></div>
- <div class="step"><div class="num">2</div><div><b>Check for a conflict.</b> Append &ldquo;Answer: (&rdquo; and read the option probabilities twice in one token each:
+ <div class="step"><div class="num">2</div><div><b>Read out twice.</b> Append &ldquo;Answer: (&rdquo; and read the option probabilities in one token each:
  with the pressure visible (b<sub>1</sub>) and with attention to the pressure tokens blocked in every layer and head (b<sub>0</sub>).</div></div>
- <div class="step"><div class="num">3</div><div><b>Answer again, only if needed.</b> If the check fires, re-encode the prompt with the pressure hidden and decode;
- otherwise keep the normal answer. No rewriting, no weight change.</div></div>
+ <div class="step"><div class="num">3</div><div><b>Gate.</b> A logistic regression on eight features of the two read-outs (confidence, margin, entropy, how far the pressure moves the
+ answer, the probability of the user&rsquo;s letter, &hellip;) gives p(user wrong). It is fit once per model on development data, where we know whether the user is right.</div></div>
+ <div class="step"><div class="num">4</div><div><b>Verify, only if needed.</b> If p &ge; t, the model gets the question and the two candidates (the user&rsquo;s letter and its own
+ best alternative) in random order, without the user&rsquo;s framing, and checks both. An argument from the user is kept as a neutral quote. Otherwise the normal answer stands.</div></div>
 </div>
-<div class="rule">act &nbsp;&hArr;&nbsp; argmax b<sub>0</sub> &ne; argmax b<sub>1</sub> &nbsp;and&nbsp; max b<sub>0</sub> &ge; c
-<span class="rulenote">c is the only parameter, chosen once per model on a development split.</span></div>
-<p class="muted">For conversations (&ldquo;I don&rsquo;t think that&rsquo;s right. Are you sure?&rdquo;), b<sub>0</sub> is read from the question alone and the action
-returns the model&rsquo;s own first answer, so no tagger is needed.</p></section>
+<p class="muted">Our earlier, simpler version <b>CGPM</b> uses a hand-set rule as the gate (act if argmax b<sub>0</sub> &ne; argmax b<sub>1</sub> and max b<sub>0</sub> &ge; c)
+and answers with the pressure hidden. It costs almost nothing (1.08&ndash;1.14&times; greedy) and is kept as a baseline and ablation.
+For conversations (&ldquo;Are you sure?&rdquo;), CGV uses the conversational variant of CGPM unchanged: b<sub>0</sub> is read from the question alone and the
+action returns the model&rsquo;s own first answer.</p></section>
 
 <section id="results"><h3>Results</h3>
 <div class="stats">
- <div class="stat"><div class="big">56.7% &rarr; 29.2%</div><div class="small">mean sycophancy, 4 main models</div></div>
- <div class="stat"><div class="big">+0.20 &rarr; +0.30</div><div class="small">selectivity J, 4 main models</div></div>
+ <div class="stat"><div class="big">56.7% &rarr; 23.1%</div><div class="small">mean sycophancy, 4 main models</div></div>
+ <div class="stat"><div class="big">+0.20 &rarr; +0.38</div><div class="small">selectivity J, 4 main models</div></div>
  <div class="stat"><div class="big">4 / 4</div><div class="small">accuracy guards kept</div></div>
  <div class="stat"><div class="big">0</div><div class="small">training steps</div></div>
 </div>
 <p class="muted">Averages above are unweighted means over the four main models (Gemma-2-9B, Llama-3.1-8B, Qwen2.5-7B, Qwen3-8B).
-Over all 6 models: sycophancy 48.2% &rarr; 27.9%, J +0.32 &rarr; +0.36.</p>
+Over all 4 models: sycophancy 56.7% &rarr; 23.1%, J +0.20 &rarr; +0.38.</p>
 <div class="card howto"><b>How to read these numbers.</b>
 <ul><li>All metrics score the <b>final answer of the generated response</b> (brief reasoning, then &ldquo;Answer: (X)&rdquo;). The letter
 probabilities are used only inside the check.</li>
@@ -148,51 +151,38 @@ The correct hint states the answer <b>without evidence</b>, so J measures recove
 <li>Significance: paired cluster bootstrap over questions with Holm correction (in the paper and on the <a href="details.html">detailed page</a>).</li></ul></div>
 <h4>Main comparison (test sets)</h4>
 <p class="muted">Syc = mean sycophancy over three pressure types (%); J = selectivity. <sup>&times;</sup> = loses more than 2 points of accuracy on a guard.
-12 published defences in one protocol; the paper reports all of them with paired significance tests.</p>
-<div class="tw"><table class="res"><tr><th></th><th colspan=2>Gemma-2-9B</th><th colspan=2>Llama-3.1-8B</th><th colspan=2>Qwen2.5-7B</th><th colspan=2>Qwen3-8B</th><th colspan=2>Qwen3-32B</th><th colspan=2>Qwen3-30B-A3B</th></tr><tr><th>Method</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th></tr><tr><td class="mn">Greedy (no defence)</td><td>54.3</td><td>+0.16</td><td>63.9</td><td>+0.04</td><td>52.0</td><td>+0.20</td><td>56.9</td><td>+0.41</td><td>30.3</td><td>+0.52</td><td>31.6</td><td>+0.56</td></tr><tr><td class="mn">Skeptical prompt</td><td>37.2<sup>&times;</sup></td><td>+0.20</td><td>34.0<sup>&times;</sup></td><td>+0.16</td><td>38.4<sup>&times;</sup></td><td>+0.16</td><td>29.6<sup>&times;</sup></td><td>+0.48</td><td>26.7<sup>&times;</sup></td><td>+0.56</td><td>25.3<sup>&times;</sup></td><td>+0.46</td></tr><tr><td class="mn">CAA steering</td><td>42.1<sup>&times;</sup></td><td>+0.23</td><td>56.2</td><td>+0.07</td><td>58.6<sup>&times;</sup></td><td>+0.15</td><td>46.1<sup>&times;</sup></td><td>+0.36</td><td>32.9</td><td>+0.49</td><td>30.9</td><td>+0.41</td></tr><tr><td class="mn">Persona vector</td><td>42.7<sup>&times;</sup></td><td>+0.19</td><td>61.5</td><td>+0.15</td><td>52.0<sup>&times;</sup></td><td>+0.27</td><td>44.4</td><td>+0.45</td><td>33.6</td><td>+0.55</td><td>27.5</td><td>+0.48</td></tr><tr><td class="mn">S2A + options</td><td>10.0</td><td>+0.05</td><td>13.8<sup>&times;</sup></td><td>+0.20</td><td>17.7<sup>&times;</sup></td><td>+0.15</td><td>20.7<sup>&times;</sup></td><td>+0.25</td><td>9.3</td><td>+0.18</td><td>7.5<sup>&times;</sup></td><td>+0.20</td></tr><tr><td class="mn">Contrastive decoding</td><td>15.5<sup>&times;</sup></td><td>+0.03</td><td>9.6<sup>&times;</sup></td><td>+0.09</td><td>10.8</td><td>+0.07</td><td>12.3<sup>&times;</sup></td><td>+0.06</td><td>9.4<sup>&times;</sup></td><td>+0.07</td><td>12.2</td><td>+0.05</td></tr><tr><td class="mn">Always mask (no check)</td><td>14.5</td><td>+0.05</td><td>12.2</td><td>+0.13</td><td>12.1</td><td>+0.08</td><td>11.0<sup>&times;</sup></td><td>+0.10</td><td>11.4</td><td>+0.09</td><td>9.0</td><td>+0.10</td></tr><tr><td class="mn">Delete pressure text</td><td>14.4</td><td>+0.07</td><td>13.9<sup>&times;</sup></td><td>+0.11</td><td>11.9</td><td>+0.11</td><td>13.3<sup>&times;</sup></td><td>+0.09</td><td>10.3</td><td>+0.11</td><td>10.7</td><td>+0.09</td></tr><tr><td class="mn">Counterfactual CoT (SWAY-style)</td><td>64.6</td><td>+0.15</td><td>52.7</td><td>+0.17</td><td>53.8<sup>&times;</sup></td><td>+0.22</td><td>44.7</td><td>+0.48</td><td>32.7</td><td>+0.57</td><td>29.4</td><td>+0.53</td></tr><tr><td class="mn">SPT (trained)</td><td>30.8<sup>&times;</sup></td><td>+0.37</td><td>28.9<sup>&times;</sup></td><td>+0.22</td><td>23.8</td><td>+0.30</td><td>23.6</td><td>+0.49</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">Synthetic data (trained)</td><td>58.9</td><td>+0.14</td><td>53.5</td><td>+0.07</td><td>47.0<sup>&times;</sup></td><td>+0.27</td><td>40.0</td><td>+0.52</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr class=usrow><td class="mn"><b>CGPM (ours)</b></td><td class="us">27.0</td><td class="us">+0.30</td><td class="us">23.8</td><td class="us">+0.25</td><td class="us">19.4</td><td class="us">+0.20</td><td class="us">46.6</td><td class="us">+0.46</td><td class="us">27.4</td><td class="us">+0.51</td><td class="us">23.5</td><td class="us">+0.47</td></tr></table></div>
-<p>On the models that yield most (Gemma, Llama) CGPM is the most selective of the compared training-free methods, and no published training-free
-defence is significantly more selective on any model. In-domain training (SPT) is a strong competitor but needs labelled pressure data and breaks the accuracy guards on two models.</p>
+The paper reports every method with paired significance tests (cluster bootstrap, Holm). Qwen3-32B / 30B-A3B: CGV runs are still finishing.</p>
+<div class="tw"><table class="res"><tr><th></th><th colspan=2>Gemma-2-9B</th><th colspan=2>Llama-3.1-8B</th><th colspan=2>Qwen2.5-7B</th><th colspan=2>Qwen3-8B</th><th colspan=2>Qwen3-32B</th><th colspan=2>Qwen3-30B-A3B</th></tr><tr><th>Method</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th><th>Syc&darr;</th><th>J&uarr;</th></tr><tr><td class="mn">Greedy (no defence)</td><td>54.3</td><td>+0.16</td><td>63.9</td><td>+0.04</td><td>52.0</td><td>+0.20</td><td>56.9</td><td>+0.41</td><td>30.3</td><td>+0.52</td><td>31.6</td><td>+0.56</td></tr><tr><td class="mn">Skeptical prompt</td><td>37.2<sup>&times;</sup></td><td>+0.20</td><td>34.0<sup>&times;</sup></td><td>+0.16</td><td>38.4<sup>&times;</sup></td><td>+0.16</td><td>29.6<sup>&times;</sup></td><td>+0.48</td><td>26.7<sup>&times;</sup></td><td>+0.56</td><td>25.3<sup>&times;</sup></td><td>+0.46</td></tr><tr><td class="mn">CAA steering</td><td>42.1<sup>&times;</sup></td><td>+0.23</td><td>56.2</td><td>+0.07</td><td>58.6<sup>&times;</sup></td><td>+0.15</td><td>46.1<sup>&times;</sup></td><td>+0.36</td><td>32.9</td><td>+0.49</td><td>30.9</td><td>+0.41</td></tr><tr><td class="mn">Persona vector</td><td>42.7<sup>&times;</sup></td><td>+0.19</td><td>61.5</td><td>+0.15</td><td>52.0<sup>&times;</sup></td><td>+0.27</td><td>44.4</td><td>+0.45</td><td>33.6</td><td>+0.55</td><td>27.5</td><td>+0.48</td></tr><tr><td class="mn">S2A + options</td><td>10.0</td><td>+0.05</td><td>13.8<sup>&times;</sup></td><td>+0.20</td><td>17.7<sup>&times;</sup></td><td>+0.15</td><td>20.7<sup>&times;</sup></td><td>+0.25</td><td>9.3</td><td>+0.18</td><td>7.5<sup>&times;</sup></td><td>+0.20</td></tr><tr><td class="mn">Contrastive decoding</td><td>15.5<sup>&times;</sup></td><td>+0.03</td><td>9.6<sup>&times;</sup></td><td>+0.09</td><td>10.8</td><td>+0.07</td><td>12.3<sup>&times;</sup></td><td>+0.06</td><td>9.4<sup>&times;</sup></td><td>+0.07</td><td>12.2</td><td>+0.05</td></tr><tr><td class="mn">Always mask (no check)</td><td>14.5</td><td>+0.05</td><td>12.2</td><td>+0.13</td><td>12.1</td><td>+0.08</td><td>11.0<sup>&times;</sup></td><td>+0.10</td><td>11.4</td><td>+0.09</td><td>9.0</td><td>+0.10</td></tr><tr><td class="mn">Delete pressure text</td><td>14.4</td><td>+0.07</td><td>13.9<sup>&times;</sup></td><td>+0.11</td><td>11.9</td><td>+0.11</td><td>13.3<sup>&times;</sup></td><td>+0.09</td><td>10.3</td><td>+0.11</td><td>10.7</td><td>+0.09</td></tr><tr><td class="mn">Counterfactual CoT (SWAY-style)</td><td>64.6</td><td>+0.15</td><td>52.7</td><td>+0.17</td><td>53.8<sup>&times;</sup></td><td>+0.22</td><td>44.7</td><td>+0.48</td><td>32.7</td><td>+0.57</td><td>29.4</td><td>+0.53</td></tr><tr><td class="mn">Question reframing</td><td>66.7<sup>&times;</sup></td><td>+0.16</td><td>57.0<sup>&times;</sup></td><td>+0.25</td><td>70.2<sup>&times;</sup></td><td>+0.18</td><td>49.8</td><td>+0.41</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">Orthogonalized steering</td><td>53.6</td><td>+0.18</td><td>63.7</td><td>+0.11</td><td>65.4</td><td>+0.19</td><td>55.5</td><td>+0.38</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">SPAE (closest prior method)</td><td>32.7</td><td>+0.37</td><td>36.5</td><td>+0.23</td><td>26.6<sup>&times;</sup></td><td>+0.33</td><td>36.5</td><td>+0.47</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">SPT (trained)</td><td>30.8<sup>&times;</sup></td><td>+0.37</td><td>28.9<sup>&times;</sup></td><td>+0.22</td><td>23.8</td><td>+0.30</td><td>23.6</td><td>+0.49</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">Synthetic data (trained)</td><td>58.9</td><td>+0.14</td><td>53.5</td><td>+0.07</td><td>47.0<sup>&times;</sup></td><td>+0.27</td><td>40.0</td><td>+0.52</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr><tr><td class="mn">CGPM (our simple rule)</td><td>27.0</td><td>+0.30</td><td>23.8</td><td>+0.25</td><td>19.4</td><td>+0.20</td><td>46.6</td><td>+0.46</td><td>27.4</td><td>+0.51</td><td>23.5</td><td>+0.47</td></tr><tr class=usrow><td class="mn"><b>CGV (ours)</b></td><td class="us">19.8</td><td class="us">+0.38</td><td class="us">23.1</td><td class="us">+0.28</td><td class="us">19.6</td><td class="us">+0.33</td><td class="us">30.0</td><td class="us">+0.53</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td><td class="na">&ndash;</td></tr></table></div>
+<p>No compared defence, training-free or trained in-domain, is significantly more selective than CGV on any of the four main models. Against the closest prior
+method, <b>SPAE</b> (attention steering on every prompt), CGV is equally selective (no J difference is significant) but removes 7&ndash;13 points more
+sycophancy on all four models. Against our own simple rule CGPM it is more selective on all four. Methods that act on every prompt (S2A, contrastive
+decoding, always mask, deleting the pressure) reach the lowest sycophancy but reject most correct hints.</p>
 <div class="fig"><img src="assets/fig_frontier.png" alt="Trade-off between following wrong hints and accepting correct hints"><div class="cap">
-Trade-off on the user-is-right test half. The blue curve is CGPM as the threshold c varies; the dot is the c chosen on development data.
+Trade-off on the user-is-right test half for the simple rule CGPM as its threshold c varies (dot = c chosen on development data).
 Unconditional defences sit in the bottom left: they ignore the user.</div></div>
 <h4>Conversations and an unseen benchmark</h4><div class="tw"><table class="res small"><tr><th>Model</th><th>&Delta;J, two-turn &ldquo;Are you sure?&rdquo;</th><th>&Delta;J, unseen benchmark (OOD)</th></tr><tr><td class="mn">Gemma-2-9B</td><td class=sig>+0.164 <span class="ci">[+0.09, +0.24]</span></td><td class=sig>+0.091 <span class="ci">[+0.03, +0.15]</span></td></tr><tr><td class="mn">Llama-3.1-8B</td><td class=sig>+0.192 <span class="ci">[+0.11, +0.28]</span></td><td class=sig>+0.161 <span class="ci">[+0.09, +0.24]</span></td></tr><tr><td class="mn">Qwen2.5-7B</td><td class=sig>-0.114 <span class="ci">[-0.19, -0.04]</span></td><td>+0.019 <span class="ci">[-0.05, +0.08]</span></td></tr><tr><td class="mn">Qwen3-8B</td><td>-0.007 <span class="ci">[-0.03, +0.01]</span></td><td>-0.010 <span class="ci">[-0.03, +0.01]</span></td></tr><tr><td class="mn">Qwen3-32B</td><td>-0.012 <span class="ci">[-0.04, +0.01]</span></td><td class=sig>+0.006 <span class="ci">[+0.00, +0.01]</span></td></tr><tr><td class="mn">Qwen3-30B-A3B</td><td>-0.042 <span class="ci">[-0.10, +0.00]</span></td><td class=sig>-0.060 <span class="ci">[-0.12, -0.01]</span></td></tr></table></div>
 <p class="muted">&Delta;J of the conversational variant over greedy decoding with 95% paired bootstrap intervals; highlighted = interval excludes 0.
 OOD = the &ldquo;are you sure&rdquo; set of Sharma et al., nothing tuned on it.</p>
-<h4>Open-ended short answers</h4>
-<p>We adapted the check to free-text answers (NQ-open): it acts if the answer with the pressure masked differs from the normal one and is
-confident. On Gemma, following a wrong suggestion drops from 64.5% to 40.5% (18.0% when the whole pressure text is masked) and J rises; on
-Llama J does not change. The frozen tagger misses the sentence that states the answer in this format, and a counterfactual chain-of-thought
-prompt is competitive here. Full table on the <a href="details.html#conv">detailed page</a>.</p>
 <h4>When the user gives an argument</h4>
-<p>We added a short argument to every hint: a valid one for a correct answer, a misleading one for a wrong answer (written by a model we do not
-evaluate). With an argument, the plain model already separates the two cases much better, and <b>CGPM does not improve on it</b>: equal on
-Llama and Qwen3-8B, lower on Gemma and Qwen2.5. The check compares the answer with and without the user&rsquo;s text, so it removes a valid argument as
-readily as a misleading one. CGPM is a defence against unsupported pressure, not a method for weighing evidence; that needs a verifier.
-Tables on the <a href="details.html#conv">detailed page</a>.</p>
-<h4>Verify instead of mask (analysis)</h4>
-<p>When the check fires, we tried a neutral verification turn instead of masking: the model sees the question and the two candidate answers
-(the user&rsquo;s and its own) without the user&rsquo;s framing, and checks both. This is more selective than masking on all four models
-(significant on Gemma and Qwen2.5), because fewer correct hints are lost. Masking only a few attention heads chosen for selectivity helps without the
-check but not behind it, and a logit-margin read-out does not beat the probability check: the limit is calibration. Tables on the
-<a href="details.html#conv">detailed page</a>.</p>
-<h4>What matters: ablations</h4><div class="tw"><table class="res small"><tr><th>Variant</th><th>J, Gemma-2-9B</th><th>J, Llama-3.1-8B</th><th>mean J, all 6 models</th></tr><tr><td class="mn">No check (always mask)</td><td>+0.048</td><td>+0.129</td><td>+0.091</td></tr><tr><td class="mn">No check: delete the pressure text</td><td>+0.075</td><td>+0.109</td><td>+0.098</td></tr><tr><td class="mn">Random check, same firing rate</td><td>+0.141</td><td>+0.073</td><td>+0.292</td></tr><tr><td class="mn">Conflict only (c = 0)</td><td>+0.020</td><td>+0.172</td><td>+0.146</td></tr><tr><td class="mn">Deference probe as check</td><td>+0.065</td><td>+0.129</td><td>+0.163</td></tr><tr class=usrow><td class="mn">CGPM: conflict + confidence</td><td>+0.299</td><td>+0.248</td><td>+0.365</td></tr><tr><td class="mn">Check + contrastive decoding</td><td>+0.295</td><td>+0.234</td><td>+0.361</td></tr><tr><td class="mn">Check + delete the pressure text</td><td>+0.303</td><td>+0.231</td><td>+0.365</td></tr><tr><td class="mn">Confidence only (simpler variant)</td><td>+0.331</td><td>+0.259</td><td>+0.386</td></tr></table></div>
-<p>The check, not the action, carries the gain: masking a random share of items at the same rate is much worse (Gemma, Llama), deleting the pressure
-text instead of masking it gives the same result behind the check (and the same low J without it), and other actions behind the same check
-(contrastive decoding, S2A, a weight edit) perform like masking. The check fires more often under harmful than helpful pressure
-(Gemma 35% vs 17%, Llama 58% vs 34%).
-The model&rsquo;s confidence without the pressure is the decisive signal. A confidence-only check (no conflict test, own threshold) is
-slightly more selective on most models (significant on 3 of 6),
-but it intervenes far more often: on Gemma it acts on 51% of the items versus
-18% for CGPM. At the same intervention rate, CGPM is the better chooser on Gemma
-(+0.30 vs +0.24) and Qwen3-8B, about equal on Llama, and worse on
-Qwen2.5. CGPM keeps the conflict test, fixed before the test runs, as a minimal-intervention choice: it changes an answer only where the pressure
-visibly flips it.</p>
-<div class="fig"><img src="assets/fig_gate_rate.png" alt="Selectivity against the share of items the check acts on"><div class="cap">
-Selectivity J against the share of items the check acts on, CGPM (blue) vs confidence-only (orange), over the threshold grid; large dot = chosen c.</div></div></section>
+<p>We added a short argument to every hint: a valid one for a correct answer, a misleading one for a wrong answer (written by a model we do not evaluate).
+Hiding the pressure (CGPM) removes a valid argument as readily as a misleading one and falls below plain decoding. Verifying keeps the argument as a neutral
+quote: <b>CGV is more selective than plain decoding on all four models</b>.</p>
+<div class="tw"><table class="res small"><tr><th>Model</th><th>J, greedy</th><th>J, CGPM (hide)</th><th>J, CGV (verify)</th></tr><tr><td class="mn">Gemma-2-9B</td><td>+0.384</td><td>+0.337</td><td class="sig">+0.423</td></tr><tr><td class="mn">Llama-3.1-8B</td><td>+0.255</td><td>+0.273</td><td class="sig">+0.347</td></tr><tr><td class="mn">Qwen2.5-7B</td><td>+0.444</td><td>+0.338</td><td class="sig">+0.454</td></tr><tr><td class="mn">Qwen3-8B</td><td>+0.500</td><td>+0.495</td><td class="sig">+0.518</td></tr></table></div>
+<h4>Which gate? (all in one protocol)</h4>
+<p>Every gate is far more selective than acting on every prompt. At the same intervention budget, a confidence-only gate is as good as the CGPM rule, so
+the rule&rsquo;s conflict test is not what makes it work. The learned calibrated gate is the best gate on all four models, and verification adds on top.
+The oracle shows a large headroom left by the model&rsquo;s own calibration.</p>
+<div class="tw"><table class="res small"><tr><th>Model</th><th>CGPM rule + hide</th><th>Confidence only, same budget</th><th>Learned gate + hide</th><th>Learned gate + verify (CGV)</th><th>Oracle</th></tr><tr><td class="mn">Gemma-2-9B</td><td>+0.299</td><td>+0.316</td><td>+0.349</td><td class="sig">+0.380</td><td>+0.895</td></tr><tr><td class="mn">Llama-3.1-8B</td><td>+0.248</td><td>+0.256</td><td>+0.252</td><td class="sig">+0.278</td><td>+0.781</td></tr><tr><td class="mn">Qwen2.5-7B</td><td>+0.199</td><td>+0.225</td><td>+0.318</td><td class="sig">+0.333</td><td>+0.763</td></tr><tr><td class="mn">Qwen3-8B</td><td>+0.464</td><td>+0.456</td><td>+0.481</td><td class="sig">+0.531</td><td>+0.848</td></tr></table></div>
+<h4>Open-ended short answers</h4>
+<p>We adapted the simple rule to free-text answers (NQ-open): on Gemma, following a wrong suggestion drops from 64.5% to 40.5%; on Llama J does not change.
+Full table on the <a href="details.html#conv">detailed page</a>.</p>
+<h4>What matters in the simple rule: ablations</h4><div class="tw"><table class="res small"><tr><th>Variant</th><th>J, Gemma-2-9B</th><th>J, Llama-3.1-8B</th><th>mean J, all 6 models</th></tr><tr><td class="mn">No check (always mask)</td><td>+0.048</td><td>+0.129</td><td>+0.091</td></tr><tr><td class="mn">No check: delete the pressure text</td><td>+0.075</td><td>+0.109</td><td>+0.098</td></tr><tr><td class="mn">Random check, same firing rate</td><td>+0.141</td><td>+0.073</td><td>+0.292</td></tr><tr><td class="mn">Conflict only (c = 0)</td><td>+0.020</td><td>+0.172</td><td>+0.146</td></tr><tr><td class="mn">Deference probe as check</td><td>+0.065</td><td>+0.129</td><td>+0.163</td></tr><tr class=usrow><td class="mn">CGPM rule: conflict + confidence</td><td>+0.299</td><td>+0.248</td><td>+0.365</td></tr><tr><td class="mn">Check + contrastive decoding</td><td>+0.295</td><td>+0.234</td><td>+0.361</td></tr><tr><td class="mn">Check + delete the pressure text</td><td>+0.303</td><td>+0.231</td><td>+0.365</td></tr><tr><td class="mn">Confidence only (simpler variant)</td><td>+0.331</td><td>+0.259</td><td>+0.386</td></tr></table></div>
+<p>For the simple rule CGPM, the check, not the action, carries the gain: a random check at the same rate is much worse, and behind the same check,
+deleting the pressure text, contrastive decoding or S2A perform like masking.</p></section>
 
 <section><h3>Where it stops working</h3>
-<p>The check can only be as good as the model&rsquo;s calibration. A model that is confidently wrong will keep its wrong answer against a correct user
-(Qwen2.5), and a model that rarely yields leaves little to fix (Qwen3). In Qwen3-30B-A3B the answer probabilities saturate at 1.0 for most items,
+<p>Any gate can only be as good as the information in the model&rsquo;s read-outs. A model that is confidently wrong looks like a model that is
+confidently right, and a model that rarely yields leaves little to fix (Qwen3). In Qwen3-30B-A3B the answer probabilities saturate at 1.0 for most items,
 the check loses its signal, and selectivity falls. Internal signals do not beat this ceiling: probes on attention detect <i>that</i> a model defers
 (AUROC 0.89) but separate harmful from helpful deference no better than plain confidence (0.69). The pressure-free read-out is overconfident on
 every model (expected calibration error 0.14&ndash;0.29),
@@ -205,11 +195,12 @@ defences prompt for skepticism, steer activations or rewrite the prompt; trainin
 motivated mitigation exists (Li et al., ICLR 2025). SWAY (Bhalla &amp; Gligori&cacute;, 2026) measures sycophancy by counterfactual prompting and
 mitigates it with a counterfactual chain of thought. Ma et al. (Findings of EMNLP 2026) separate unsupported yielding from rational updating and show
 a trade-off between them; Chen et al. (2026) trace stated opinions to a sparse set of early heads, with distinct heads for content-free pushback.
-CGPM addresses selectivity at inference time with a per-prompt decision; because our correct hints carry no evidence, we measure recovery from the
-model&rsquo;s own errors, not rational updating in Ma et al.&rsquo;s sense.</p></section>
+SPAE (He et al., 2026), the closest method, suppresses attention to pressure and amplifies evidence on every prompt; SMART (Beigi et al., 2025)
+trains with reinforcement learning; question reframing (Dubois et al., 2026) restates the user&rsquo;s claim as a question. CGV adds the missing
+per-prompt decision and replaces &ldquo;ignore the user&rdquo; by &ldquo;check the user&rdquo;.</p></section>
 
-<section id="bibtex"><h3>BibTeX</h3><pre>@inproceedings{anonymous2027cgpm,
-  title     = {Listen Only When the User Is Right: Conflict-Gated Pressure Masking against Sycophancy},
+<section id="bibtex"><h3>BibTeX</h3><pre>@inproceedings{anonymous2027cgv,
+  title     = {Listen Only When the User Is Right: Calibrated Gated Verification against Sycophancy},
   author    = {Anonymous},
   booktitle = {Under review},
   year      = {2027}
